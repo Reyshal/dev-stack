@@ -1,11 +1,13 @@
 # Dev Stack Setup
 
-This Docker Compose setup provides a complete development stack with MySQL, Elasticsearch, Memcached, and Redis, plus Kibana and APM Server for application performance monitoring.
+This Docker Compose setup provides a complete development stack with MySQL, PostgreSQL, Elasticsearch, Memcached, and Redis, plus Kibana and APM Server for application performance monitoring.
 
 ## Features
 
 - **MySQL 8.0** server with 8 pre-configured databases
 - **phpMyAdmin** for database management via browser
+- **PostgreSQL 18** server (used by `others/bucket-list`)
+- **pgweb** for browsing and querying PostgreSQL via browser
 - **Elasticsearch 9.5.7** for search and analytics
 - **Elasticvue** for browsing and querying Elasticsearch data
 - **Kibana 9.5.7** for exploring Elasticsearch data and the APM UI (traces, dependencies, errors)
@@ -24,6 +26,12 @@ This Docker Compose setup provides a complete development stack with MySQL, Elas
 - **SQL Mode:** Disabled (`sql_mode = ""`) for maximum compatibility - customize as needed
 - **Authentication:** `mysql_native_password` - customize as needed
 - **Web UI (phpMyAdmin):** Accessible at `http://localhost:7901`
+
+### PostgreSQL 18 & pgweb
+- Superuser `postgres` / `postgres` (dev-only)
+- `postgres-init/*.sql` runs in alphabetical order **only when the `postgres_data` volume is empty**. `01_bucket_list.sql` creates the role `bucket_list` (password `bucket_list`) and its databases `bucket_list` and `bucket_list_test`
+- Postgres 18+ images keep data in `/var/lib/postgresql/<major>/docker`, so the volume is mounted at `/var/lib/postgresql`. A major upgrade needs a dump and restore (or `pg_upgrade`); the new major can't open the old data directory
+- **Web UI (pgweb):** Accessible at `http://localhost:7909` (connected as `postgres`; switch databases from the connect screen)
 
 ### Elasticsearch 9.5.7 & Elasticvue
 - Single-node setup for development
@@ -89,6 +97,9 @@ curl http://localhost:8200
    
    mysql -h localhost -P 3306 -u admin -p
    # Password: admin123
+
+   # PostgreSQL
+   psql postgres://bucket_list:bucket_list@localhost:5432/bucket_list
    
    # Elasticsearch
    curl http://localhost:9200
@@ -120,6 +131,13 @@ curl http://localhost:8200
 - **Privileges:** Full access to all databases
 - **Note:** Create by copying `99_init-user.sql.example` to `99_init-user.sql`
 
+### PostgreSQL
+- **Host:** `localhost` (from host machine) or `postgres` (from other containers)
+- **Port:** `5432`
+- **Superuser:** `postgres` / `postgres`
+- **App role:** `bucket_list` / `bucket_list`, owner of the `bucket_list` and `bucket_list_test` databases
+- **Network:** `dev-stack-network`
+
 ### Elasticsearch
 - **Host:** `localhost` (from host machine) or `elasticsearch` (from other containers)
 - **Port:** `9200` (HTTP), `9300` (Transport)
@@ -149,6 +167,7 @@ curl http://localhost:8200
 - **phpCacheAdmin (Memcached Viewer):** [http://localhost:7902](http://localhost:7902)
 - **RedisInsight (Redis Viewer):** [http://localhost:7904](http://localhost:7904)
 - **phpMyAdmin (MySQL Admin):** [http://localhost:7901](http://localhost:7901)
+- **pgweb (PostgreSQL Viewer):** [http://localhost:7909](http://localhost:7909)
 - **Kibana (Elasticsearch + APM UI):** [http://localhost:7905](http://localhost:7905) (APM: [http://localhost:7905/app/apm](http://localhost:7905/app/apm))
 - **Elasticvue (Elasticsearch Viewer):** [http://localhost:7903](http://localhost:7903)
 
@@ -201,6 +220,7 @@ docker-compose logs -f memcached
 # Access service shells
 docker-compose exec mysql mysql -u root -p
 docker-compose exec redis redis-cli
+docker-compose exec postgres psql -U postgres
 docker-compose exec elasticsearch bash
 
 # MySQL specific commands
@@ -218,6 +238,7 @@ docker-compose exec redis redis-cli info
 
 Other containers can connect to all services using the service names as hostnames:
 - **MySQL:** `mysql:3306`
+- **PostgreSQL:** `postgres:5432`
 - **Elasticsearch:** `elasticsearch:9200`
 - **Redis:** `redis:6379`
 - **Memcached:** `memcached:11211`
@@ -261,6 +282,8 @@ services:
 1. **Port already in use:** Change the port mappings in `docker-compose.yml`:
    - MySQL: `"3307:3306"`
    - phpMyAdmin: `"7911:80"`
+   - PostgreSQL: `"5433:5432"`
+   - pgweb: `"7919:8081"`
    - Elasticsearch: `"9201:9200"`
    - Redis: `"6380:6379"`
    - RedisInsight: `"7914:5540"`
@@ -291,6 +314,9 @@ services:
    
    # Check MySQL
    docker-compose exec mysql mysqladmin ping
+
+   # Check PostgreSQL
+   docker-compose exec postgres pg_isready -U postgres
    ```
 
 7. **Reset everything:** 

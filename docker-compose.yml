@@ -30,6 +30,36 @@ services:
     depends_on:
       - mysql
 
+  postgres:
+    image: postgres:18-alpine
+    container_name: dev-stack-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      # Postgres 18+ images keep data under /var/lib/postgresql/<major>/docker, so mount the parent
+      - postgres_data:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d
+    networks:
+      - dev-stack-network
+
+  pgweb:
+    image: sosedoff/pgweb:0.17.0
+    container_name: dev-stack-pgweb
+    restart: unless-stopped
+    ports:
+      - "7909:8081"
+    environment:
+      - PGWEB_DATABASE_URL=postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+    command: ["pgweb", "--bind=0.0.0.0", "--listen=8081", "--sessions"]
+    networks:
+      - dev-stack-network
+    depends_on:
+      - postgres
+
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
     container_name: dev-stack-elasticsearch
@@ -160,6 +190,8 @@ services:
 
 volumes:
   mysql_data:
+    driver: local
+  postgres_data:
     driver: local
   elasticsearch_data:
     driver: local

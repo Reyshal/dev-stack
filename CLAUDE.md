@@ -11,6 +11,7 @@ Each data service is paired with a browser-based viewer, all on the shared `dev-
 | Service | Host port | Viewer | Viewer port |
 |---|---|---|---|
 | MySQL 8.0 | 3306 | phpMyAdmin | 7901 |
+| PostgreSQL 18 | 5432 | pgweb | 7909 |
 | Elasticsearch 9.5.7 | 9200 / 9300 | Elasticvue, Kibana | 7903, 7905 |
 | Memcached 1.6 | 11211 | phpCacheAdmin | 7902 |
 | Redis 7 | 6379 | RedisInsight | 7904 |
@@ -39,4 +40,6 @@ curl http://localhost:9200/_cluster/health
 - **Elastic version lockstep (ES / Kibana / APM Server):** all three images must use the same version tag, and all three are pulled from `docker.elastic.co` (Docker Hub's `elasticsearch` image falls behind on new patches). Kibana refuses to start against an older Elasticsearch, so a major bump always moves all three. A major upgrade also needs every index created on the previous major (check `GET _migration/deprecations` for critical items first). Don't drop below 8.15: the stack runs with ES security disabled, so Kibana Fleet is unavailable ("Kibana security must be enabled to use Fleet") and can't install the APM integration package. From 8.15, ES's built-in `apm-data` plugin installs the APM templates and pipelines instead. On older versions, APM Server stays at `publish_ready: false`. The ES data volume upgrades in place and can't be downgraded.
 - **MySQL init scripts:** `./mysql-init` is mounted to `/docker-entrypoint-initdb.d` and its `.sql` files run in alphabetical order **only when the `mysql_data` volume is empty**. Re-importing requires `docker compose down -v` (destroys all service volumes) or removing just the MySQL volume. The local `mysql-init/*.sql` dumps are gitignored and very large (multiple GB) — never read them whole or try to commit them.
 - **User-creation template:** the tracked example lives at `mysql-init-example/99_init_user.sql.example` (moved in a refactor). The README and `.gitignore` still reference the old path `mysql-init/99_init-user.sql.example`; fix those if touching that area.
-- Credentials (`root`/`rootpassword`, Elasticsearch security disabled) are intentional dev-only defaults.
+- **Postgres init scripts:** `./postgres-init` works like `mysql-init` (runs only on an empty `postgres_data` volume) but is tracked in git, because it only creates roles and empty databases; apps own their schema through their own migrations. To add a project's database to an existing volume, run its statements by hand with `docker compose exec postgres psql -U postgres`. Postgres 18+ keeps data under `/var/lib/postgresql/<major>/docker`, so the volume is mounted at `/var/lib/postgresql`; a major bump needs dump/restore.
+- **Port 7908 is taken** by `local/claude-remote`'s `make dev` server, so pgweb is on 7909.
+- Credentials (`root`/`rootpassword`, `postgres`/`postgres`, Elasticsearch security disabled) are intentional dev-only defaults.
