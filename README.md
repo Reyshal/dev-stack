@@ -6,7 +6,7 @@ This Docker Compose setup provides a complete development stack with MySQL, Post
 
 - **MySQL 8.0** server with 8 pre-configured databases
 - **phpMyAdmin** for database management via browser
-- **PostgreSQL 18** server (used by `others/bucket-list`)
+- **PostgreSQL 18** server
 - **pgweb** for browsing and querying PostgreSQL via browser
 - **Elasticsearch 9.5.7** for search and analytics
 - **Elasticvue** for browsing and querying Elasticsearch data
@@ -29,7 +29,7 @@ This Docker Compose setup provides a complete development stack with MySQL, Post
 
 ### PostgreSQL 18 & pgweb
 - Superuser `postgres` / `postgres` (dev-only)
-- `postgres-init/*.sql` runs in alphabetical order **only when the `postgres_data` volume is empty**. `01_bucket_list.sql` creates the role `bucket_list` (password `bucket_list`) and its databases `bucket_list` and `bucket_list_test`
+- `postgres-init/*.sql` runs in alphabetical order **only when the `postgres_data` volume is empty**. Add `NN_<name>.sql` files there to create an app's role and databases
 - Postgres 18+ images keep data in `/var/lib/postgresql/<major>/docker`, so the volume is mounted at `/var/lib/postgresql`. A major upgrade needs a dump and restore (or `pg_upgrade`); the new major can't open the old data directory
 - **Web UI (pgweb):** Accessible at `http://localhost:7909` (connected as `postgres`; switch databases from the connect screen)
 
@@ -99,7 +99,7 @@ curl http://localhost:8200
    # Password: admin123
 
    # PostgreSQL
-   psql postgres://bucket_list:bucket_list@localhost:5432/bucket_list
+   psql postgres://postgres:postgres@localhost:5432/postgres
    
    # Elasticsearch
    curl http://localhost:9200
@@ -135,7 +135,6 @@ curl http://localhost:8200
 - **Host:** `localhost` (from host machine) or `postgres` (from other containers)
 - **Port:** `5432`
 - **Superuser:** `postgres` / `postgres`
-- **App role:** `bucket_list` / `bucket_list`, owner of the `bucket_list` and `bucket_list_test` databases
 - **Network:** `dev-stack-network`
 
 ### Elasticsearch
